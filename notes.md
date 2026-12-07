@@ -14,7 +14,7 @@ extracts shifts using table extraction via pdfplumber, and creates accurate Goog
 | Slack integration | Slack Web API (polling)                       |
 | Table extraction  | pdfplumber                                    |
 | Calendar          | Google Calendar API                           |
-| Scheduling        | cron job, runs once daily                     |
+| Scheduling        | launchd agent, runs once daily (10:05)        |
 | State tracking    | Simple file storing last processed message ID |
 | Logging           | Simple log file                               |
 | Hosting           | Local machine                                 |
@@ -40,7 +40,7 @@ extracts shifts using table extraction via pdfplumber, and creates accurate Goog
 - Tesseract vs Google Cloud Vision (DECIDED - see Pre-implementation Log)
     - Is the accuracy tradeoff worth it?
 
-- cron vs launchd (macOS scheduler) (DECIDED - see Pre-implementation Log)
+- cron vs launchd (macOS scheduler) (DECIDED - see Pre-implementation Log, superseded in Implementation Log)
     - Which is more approachable?
 
 ---
@@ -62,7 +62,8 @@ slack-to-calendar/
 
 ## Pipeline
 ```
-Cron triggers main.py
+launchd triggers main.py
+  → main.py waits for a network connection (retries if the Mac just woke)
   → slack_client.py checks channel for new schedule file
   → downloads file if new
   → parser.py runs table extraction on file, extracts user's shifts
@@ -102,7 +103,7 @@ Decision: Since the format of our images being processed is a consistent pdf, ac
         be an irrelevant factor. In addition, because of privacy of other workers, using a service like Google Cloud could
         be a concern. Because of the simple needs for our use case, Python Tesseract will be better here.
 
-3:
+3: (DECISION SUPERSEDED, SEE IMPLEMENTATION LOG)
     Cron - Long-time industry standard for automated services/jobs. Very simple implementation with a variety of applications.
             The biggest downside of cron is that if a machine is not on at the scheduled time of a service, that service will 
             be missed/not run.
@@ -125,3 +126,16 @@ Decision: Cron will fit the uses of this application better. We can get around t
 Decision: Since the structure of the pdf schedules sent out is a consistent and readable table, pdfplumber provides a much more
         accurate and usable parsing of data. Pdfplumber also extracts the data locally without sending any information
         to an external service, upholding the privacy of other workers.
+
+2:
+    Cron - In practice the Mac was often asleep at the scheduled time, so runs were silently skipped. Scheduling
+            "generously" (daily) did not make up for it, because a skipped day meant a schedule waited another day.
+    Launchd - A LaunchAgent (~/Library/LaunchAgents/com.lsimoni.slack-to-calendar.plist) with StartCalendarInterval
+            runs the job when the Mac wakes if the scheduled time was missed during sleep. RunAtLoad also runs it at login.
+Decision: Switched from cron to launchd. Missed runs were the deciding factor, and this app only runs on this Mac.
+        Things learned while setting it up:
+        - macOS privacy protection blocks background agents from reading ~/Documents ("Operation not permitted"),
+          so the project was moved to ~/Developer/slack-to-calendar.
+        - A run right after wake can start before Wi-Fi reconnects (a DNS failure on 2026-11-28). main.py now checks
+          that slack.com resolves before doing anything, retrying 6 times, 10 seconds apart.
+        - launchd's stdout/stderr go to launchd.log; the app's own log is still sync.log.
