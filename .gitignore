@@ -1,12 +1,19 @@
 # Environment and credentials
-  config.py
-  credentials.json
-  token.json
-  sync.log
+config.py
+credentials.json
+token.json
+sync.log
 
-  # Python
-  __pycache__/
-  *.pyc
+# Python
+__pycache__/
+*.pyc
 
-  # macOS
-  .DS_Store
+# macOS
+.DS_Store
+
+# Local state / schedule data
+latest_processed_file
+current_schedule
+latest_schedule
+*.pdf
+test.py
