@@ -1,13 +1,33 @@
 from slack_client import fetch_new_schedules, download_schedules
 from parser import pdf_to_dates, pdf_to_schedule, sort_dates
 from calendar_client import create_events
+from socket import gethostbyname, gaierror
 import logging
+import time
 
 logging.basicConfig(filename="sync.log", level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 end_message = "End of program run instance.\n"
 
+def check_nw_connection():
+    for attempt in range(6):
+        try:
+            gethostbyname("slack.com")
+            return True
+        except gaierror as e:
+            logging.error("Network not connected on attempt %d, trying again.", attempt + 1)
+        time.sleep(10)
+    return False
+
+
 def main():
     logging.info("Logging script started.")
+
+    if(check_nw_connection()):
+        logging.info("Network connection established.")
+    else:
+        logging.error("Network connection not established after 6 attempts.")
+        logging.info(end_message)
+        return
 
     try:
         fetch_new_schedules()
