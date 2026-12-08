@@ -27,9 +27,11 @@ def get_calendar_service():
                 sys.exit()
     return build("calendar", "v3", credentials = credential)
 
-def create_events(dates, schedule):
+def create_events(dates, schedule) -> int:
+    event_count = 0
+
     if dates is None or schedule is None:
-        return
+        return event_count
 
     service = get_calendar_service()
     if len(dates) > 8:
@@ -115,8 +117,11 @@ def create_events(dates, schedule):
 
             try:
                 service.events().insert(calendarId = "primary", body = event).execute()
+                event_count += 1
             except HttpError as e:
                 if e.resp.status == 409:
                     logging.info(f"Event for {month} {day} already exists. Skipping.")
                 else:
                     raise
+
+    return event_count
