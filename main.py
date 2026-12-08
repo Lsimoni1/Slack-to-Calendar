@@ -7,14 +7,15 @@ import time
 
 logging.basicConfig(filename="sync.log", level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 end_message = "End of program run instance.\n"
+MAX_ATTEMPTS = 6
 
 def check_nw_connection():
-    for attempt in range(6):
+    for attempt in range(MAX_ATTEMPTS):
         try:
             gethostbyname("slack.com")
             return True
-        except gaierror as e:
-            logging.error("Network not connected on attempt %d, trying again.", attempt + 1)
+        except gaierror:
+            logging.warning("Network not connected on attempt " + str(attempt + 1) + ", trying again.")
         time.sleep(10)
     return False
 
@@ -25,7 +26,7 @@ def main():
     if(check_nw_connection()):
         logging.info("Network connection established.")
     else:
-        logging.error("Network connection not established after 6 attempts.")
+        logging.error("Network connection not established after " + str(MAX_ATTEMPTS) + " attempts.")
         logging.info(end_message)
         return
 
@@ -78,7 +79,7 @@ def main():
             continue
 
         try:
-            create_events(dates, schedule)
+            event_count = create_events(dates, schedule)
             with open("latest_processed_file", "r") as f:
                 lines = f.readlines()
             with open("latest_processed_file", "w") as f:
@@ -87,6 +88,7 @@ def main():
                         f.write(ts + " PROCESSED\n")
                     else:
                         f.write(line)
+            logging.info("Schedule starting at " + dates[0] + " " + dates[2] + " processed successfully. " + str(event_count) + " events created.")
         except Exception:
             logging.error("Error during event creation.", exc_info=True)
 
